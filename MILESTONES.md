@@ -1,1 +1,2 @@
 - Milestone 1: Completed and verified for `ast-secret-sentinel`.
+- Milestone 2: Completed and verified for `ast-secret-sentinel`.
