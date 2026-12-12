@@ -4,3 +4,4 @@
 - Milestone 4: Completed and verified for `ast-secret-sentinel`.
 - Milestone 5: Completed and verified for `ast-secret-sentinel`.
 - Milestone 6: Completed and verified for `ast-secret-sentinel`.
+- Dec 12 Sprint #1: Verified `ast-secret-sentinel` checks.
