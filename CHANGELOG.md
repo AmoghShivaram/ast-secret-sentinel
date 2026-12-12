@@ -8,3 +8,4 @@
 - v0.2.6: Collaborator optimization & test hardening #6
 - Dec 12 ommd3076 update #1: QA & dependency verification
 - Dec 12 ommd3076 update #2: QA & dependency verification
+- Dec 12 ommd3076 update #3: QA & dependency verification
