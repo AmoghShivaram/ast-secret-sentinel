@@ -23,3 +23,4 @@
 - Dec 24 update #5: Hardening, linting, and regression check for `ast-secret-sentinel`
 - Dec 24 update #6: Hardening, linting, and regression check for `ast-secret-sentinel`
 - Dec 24 update #7: Hardening, linting, and regression check for `ast-secret-sentinel`
+- Dec 24 update #8: Hardening, linting, and regression check for `ast-secret-sentinel`
