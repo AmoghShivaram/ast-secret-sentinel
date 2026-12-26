@@ -30,11 +30,16 @@ def scan_directory(target_dir: str | Path) -> list[dict[str, Any]]:
     root = Path(target_dir).resolve()
     secrets = SecretsCollection()
 
-    files_to_scan = [
-        str(p)
-        for p in root.rglob("*")
-        if p.is_file() and ".git" not in p.parts and "__pycache__" not in p.parts
-    ]
+    if root.is_file():
+        files_to_scan = [str(root)]
+        base_dir = root.parent
+    else:
+        files_to_scan = [
+            str(p)
+            for p in root.rglob("*")
+            if p.is_file() and ".git" not in p.parts and "__pycache__" not in p.parts
+        ]
+        base_dir = root
 
     with default_settings():
         for file_path in files_to_scan:
@@ -45,12 +50,19 @@ def scan_directory(target_dir: str | Path) -> list[dict[str, Any]]:
     for filename, secret_set in secrets.data.items():
         p = Path(filename)
         try:
-            rel_path = str(p.resolve().relative_to(root)).replace("\\", "/")
+            rel_path = str(p.resolve().relative_to(base_dir)).replace("\\", "/")
         except ValueError:
             rel_path = str(p).replace("\\", "/")
 
+        source_code = None
+        if rel_path.endswith(".py"):
+            try:
+                source_code = p.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                source_code = None
+
         for secret in secret_set:
-            ctx = classify_finding_context(str(p), secret.line_number)
+            ctx = classify_finding_context(rel_path, secret.line_number, source_code=source_code)
             sc = score_finding(
                 secret_type=secret.type,
                 secret_value=getattr(secret, "secret_value", "") or "",

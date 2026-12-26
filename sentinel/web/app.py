@@ -64,19 +64,27 @@ async def run_scan(
 ) -> dict[str, Any]:
     global _LATEST_FINDINGS
 
-    if archive is not None:
+    if archive is not None and archive.filename:
         with tempfile.TemporaryDirectory() as tmpdir:
             zip_path = Path(tmpdir) / "upload.zip"
             zip_path.write_bytes(await archive.read())
             extract_dir = Path(tmpdir) / "repo"
             extract_dir.mkdir(parents=True, exist_ok=True)
-            with zipfile.ZipFile(zip_path, "r") as zf:
-                zf.extractall(extract_dir)
-            _LATEST_FINDINGS = scan_directory(extract_dir)
+            extract_root = extract_dir.resolve()
+            try:
+                with zipfile.ZipFile(zip_path, "r") as zf:
+                    for member in zf.infolist():
+                        dest = (extract_root / member.filename).resolve()
+                        if not dest.is_relative_to(extract_root):
+                            raise HTTPException(status_code=400, detail="Invalid archive path")
+                    zf.extractall(extract_root)
+            except zipfile.BadZipFile:
+                raise HTTPException(status_code=400, detail="Uploaded file is not a valid zip archive")
+            _LATEST_FINDINGS = scan_directory(extract_root)
         return {"count": len(_LATEST_FINDINGS), "findings": _LATEST_FINDINGS}
 
-    if path:
-        target = Path(path)
+    if path and path.strip():
+        target = Path(path.strip())
         if not target.exists():
             raise HTTPException(status_code=400, detail=f"Path does not exist: {path}")
         _LATEST_FINDINGS = scan_directory(target)

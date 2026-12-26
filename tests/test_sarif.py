@@ -49,3 +49,47 @@ def test_fastapi_health_and_index():
     r_index = client.get("/")
     assert r_index.status_code == 200
     assert "AST Secret Sentinel" in r_index.text
+
+
+def test_scan_directory_and_api_triage(tmp_path):
+    # Put the repo inside a folder named 'tests' to ensure ancestor dirs do not affect relative AST context.
+    repo = tmp_path / "tests" / "sample_repo"
+    (repo / "src").mkdir(parents=True)
+    (repo / "tests").mkdir(parents=True)
+    (repo / "src" / "prod.py").write_text(
+        'AWS_ACCESS_KEY_ID = "AKIAIOSFODNN7EXAMPLE"\n',
+        encoding="utf-8",
+    )
+    (repo / "tests" / "test_keys.py").write_text(
+        'TEST_KEY = "AKIAIOSFODNN7EXAMPLE"\n',
+        encoding="utf-8",
+    )
+
+    client = TestClient(app)
+    r_scan = client.post("/api/scan", data={"path": str(repo)})
+    assert r_scan.status_code == 200
+    payload = r_scan.json()
+    assert payload["count"] == 2
+    by_file = {f["filename"]: f for f in payload["findings"]}
+    assert by_file["src/prod.py"]["context"] == "production"
+    assert by_file["src/prod.py"]["suppressed"] is False
+    assert by_file["tests/test_keys.py"]["context"] == "test_file"
+    assert by_file["tests/test_keys.py"]["suppressed"] is True
+
+    prod_id = by_file["src/prod.py"]["id"]
+    r_toggle = client.post(f"/api/findings/{prod_id}/toggle-fp")
+    assert r_toggle.status_code == 200
+    assert r_toggle.json()["suppressed"] is True
+
+    r_sarif = client.get("/api/sarif")
+    assert r_sarif.status_code == 200
+    assert r_sarif.json()["runs"][0]["results"] == []
+
+
+def test_scan_rejects_empty_path_and_bad_zip():
+    client = TestClient(app)
+    assert client.post("/api/scan", data={"path": ""}).status_code == 400
+    assert client.post(
+        "/api/scan",
+        files={"archive": ("bad.zip", b"not-a-zip", "application/zip")},
+    ).status_code == 400
